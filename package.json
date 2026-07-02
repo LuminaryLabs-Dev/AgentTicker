@@ -1,0 +1,36 @@
+{
+  "name": "@luminarylabs/x402scan-services",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Five x402-paid Luminary service endpoints for agent workflows.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/server.ts",
+    "start": "node dist/src/server.js",
+    "test": "vitest run",
+    "smoke": "tsx scripts/smoke.ts",
+    "smoke:x402": "PORT=4022 X402_PAYMENT_MODE=testnet X402_PAY_TO_EVM=0x000000000000000000000000000000000000dEaD X402_FACILITATOR_URL=https://x402.org/facilitator tsx scripts/smoke.ts --expect-payment-required",
+    "openapi:print": "tsx -e \"import { createOpenApiDocument } from './src/openapi.ts'; console.log(JSON.stringify(createOpenApiDocument(), null, 2));\""
+  },
+  "dependencies": {
+    "@x402/core": "^2.17.0",
+    "@x402/evm": "^2.17.0",
+    "@x402/express": "^2.17.0",
+    "express": "^4.21.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.13.4",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  },
+  "overrides": {
+    "ws": "^8.21.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
