@@ -57,15 +57,36 @@ function landingPageHandler(
 ): RequestHandler {
   return (_req, res) => {
     const catalog = createCatalog(env);
+    const publicBaseUrl = env.PUBLIC_BASE_URL ?? "http://127.0.0.1:4021";
+    const paymentStatus =
+      paymentConfig.mode === "mock"
+        ? "Mock mode: free local calls"
+        : paymentConfig.payTo
+          ? `${paymentConfig.mode}: 402 payment gate active`
+          : `${paymentConfig.mode}: missing X402_PAY_TO_EVM`;
+    const firstService = catalog[0];
+    const sampleCurl = firstService
+      ? `curl -i -X POST ${publicBaseUrl}${firstService.path} \\
+  -H "content-type: application/json" \\
+  -d '${JSON.stringify(firstService.inputExample)}'`
+      : "";
     const cards = catalog
       .map(
         (item) => `
-          <article class="card">
-            <p class="eyebrow">${item.sourceProduct}</p>
-            <h2>${escapeHtml(item.title)}</h2>
-            <p>${escapeHtml(item.summary)}</p>
-            <code>POST ${item.path}</code>
-            <strong>$${item.priceUsd}</strong>
+          <article class="service-card">
+            <div>
+              <p class="eyebrow">${escapeHtml(item.sourceProduct)}</p>
+              <h3>${escapeHtml(item.title)}</h3>
+              <p>${escapeHtml(item.summary)}</p>
+            </div>
+            <div class="route-row">
+              <code>POST ${escapeHtml(item.path)}</code>
+              <strong>$${escapeHtml(item.priceUsd)}</strong>
+            </div>
+            <details>
+              <summary>Sample payload</summary>
+              <pre><code>${escapeHtml(JSON.stringify(item.inputExample, null, 2))}</code></pre>
+            </details>
           </article>`
       )
       .join("");
@@ -79,64 +100,189 @@ function landingPageHandler(
   <title>x402Scan Services</title>
   <style>
     :root {
-      --ink: #17211f;
-      --paper: #f7f1e3;
-      --line: #243b34;
-      --accent: #df6b2f;
-      --soft: #e7d7b8;
+      --ink: #16231f;
+      --paper: #f8efd8;
+      --line: #213a32;
+      --accent: #e86f2f;
+      --accent-2: #2f8f83;
+      --soft: #ecd9b6;
+      --mint: #d7eee3;
+      --night: #172822;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
       color: var(--ink);
       background:
-        radial-gradient(circle at 20% 20%, #ffd98a 0, transparent 30%),
-        linear-gradient(135deg, #f9f0d1 0%, #d9ece3 55%, #a9c6b4 100%);
+        radial-gradient(circle at 16% 12%, #ffd077 0, transparent 28%),
+        radial-gradient(circle at 88% 4%, #89d6c2 0, transparent 24%),
+        linear-gradient(135deg, #fbf0cf 0%, #dbece4 55%, #9ebfae 100%);
       font-family: "Avenir Next", "Trebuchet MS", sans-serif;
       min-height: 100vh;
     }
-    main { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 56px 0; }
+    main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 32px 0 72px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; letter-spacing: -.02em; }
+    .brand-mark { width: 34px; height: 34px; border: 2px solid var(--line); border-radius: 10px; background: var(--accent); box-shadow: 4px 4px 0 var(--line); }
+    .pill { border: 2px solid var(--line); border-radius: 999px; padding: 8px 12px; background: rgba(248,239,216,.72); font-size: 13px; font-weight: 800; }
     .hero {
       border: 3px solid var(--line);
-      border-radius: 28px;
+      border-radius: 32px;
       background: rgba(247, 241, 227, 0.84);
-      box-shadow: 12px 12px 0 var(--line);
-      padding: clamp(28px, 6vw, 72px);
+      box-shadow: 14px 14px 0 var(--line);
+      padding: clamp(26px, 6vw, 68px);
+      position: relative;
+      overflow: hidden;
     }
-    .eyebrow { letter-spacing: .14em; text-transform: uppercase; font-size: 12px; font-weight: 800; }
-    h1 { font-size: clamp(42px, 8vw, 88px); line-height: .9; margin: 10px 0 16px; max-width: 820px; }
-    .lead { font-size: clamp(18px, 2.4vw, 26px); max-width: 760px; }
+    .hero:after {
+      content: "";
+      position: absolute;
+      right: -90px;
+      top: -110px;
+      width: 300px;
+      height: 300px;
+      border: 3px solid var(--line);
+      border-radius: 50%;
+      background: rgba(232,111,47,.2);
+    }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr); gap: 36px; align-items: end; position: relative; z-index: 1; }
+    .eyebrow { letter-spacing: .14em; text-transform: uppercase; font-size: 12px; font-weight: 900; margin: 0 0 10px; }
+    h1 { font-size: clamp(46px, 8vw, 92px); line-height: .88; margin: 10px 0 18px; max-width: 830px; letter-spacing: -.06em; }
+    h2 { font-size: clamp(28px, 4vw, 48px); margin: 0 0 14px; letter-spacing: -.04em; }
+    h3 { margin: 4px 0 8px; font-size: 23px; letter-spacing: -.03em; }
+    .lead { font-size: clamp(18px, 2.2vw, 25px); max-width: 760px; line-height: 1.3; }
     .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-    a.button {
+    a.button, button.copy {
       border: 2px solid var(--line);
       border-radius: 999px;
       color: var(--ink);
       background: var(--accent);
       text-decoration: none;
       padding: 12px 18px;
-      font-weight: 800;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 var(--line);
     }
-    a.button.secondary { background: var(--soft); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-top: 32px; }
-    .card { border: 2px solid var(--line); border-radius: 20px; background: rgba(255,255,255,.54); padding: 18px; }
-    .card h2 { margin: 4px 0 8px; font-size: 22px; }
-    .card code { display: block; overflow-wrap: anywhere; margin: 12px 0; }
-    .card strong { color: #93400f; }
+    a.button.secondary, button.copy { background: var(--soft); }
+    .status-panel {
+      border: 2px solid var(--line);
+      border-radius: 24px;
+      background: var(--night);
+      color: var(--paper);
+      padding: 20px;
+      box-shadow: 8px 8px 0 rgba(33,58,50,.34);
+    }
+    .status-panel dl { display: grid; gap: 12px; margin: 0; }
+    .status-panel div { display: grid; gap: 4px; }
+    .status-panel dt { color: #a6d9c8; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; font-weight: 900; }
+    .status-panel dd { margin: 0; overflow-wrap: anywhere; font-weight: 800; }
+    .section { margin-top: 32px; border: 3px solid var(--line); border-radius: 28px; background: rgba(255,255,255,.52); padding: clamp(20px, 4vw, 34px); }
+    .split { display: grid; grid-template-columns: minmax(0, .9fr) minmax(280px, 1.1fr); gap: 22px; align-items: start; }
+    .checklist { display: grid; gap: 12px; padding: 0; margin: 18px 0 0; list-style: none; }
+    .checklist li { border: 2px solid var(--line); border-radius: 18px; background: var(--mint); padding: 14px 16px; font-weight: 800; }
+    .terminal {
+      border: 2px solid var(--line);
+      border-radius: 20px;
+      background: #0f1a16;
+      color: #d9f7e8;
+      padding: 18px;
+      overflow: auto;
+      box-shadow: 6px 6px 0 var(--line);
+    }
+    pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    code { font-family: "SFMono-Regular", "Menlo", monospace; font-size: 13px; }
+    .service-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 22px; }
+    .service-card {
+      border: 2px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255,255,255,.66);
+      padding: 18px;
+      min-height: 230px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .service-card p { line-height: 1.42; }
+    .route-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; border-top: 2px solid var(--line); padding-top: 12px; }
+    .route-row code { overflow-wrap: anywhere; }
+    .route-row strong { color: #93400f; white-space: nowrap; }
+    details { border: 1px solid rgba(33,58,50,.3); border-radius: 14px; padding: 10px; background: rgba(248,239,216,.55); }
+    summary { cursor: pointer; font-weight: 900; }
+    details pre { margin-top: 10px; font-size: 12px; }
+    .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+    .flow div { border: 2px solid var(--line); border-radius: 18px; background: var(--paper); padding: 14px; font-weight: 800; }
+    .muted { color: #4f625a; }
+    @media (max-width: 820px) {
+      .hero-grid, .split, .flow { grid-template-columns: 1fr; }
+      h1 { font-size: clamp(42px, 14vw, 72px); }
+      .topbar { align-items: flex-start; flex-direction: column; }
+    }
   </style>
 </head>
 <body>
   <main>
+    <div class="topbar">
+      <div class="brand"><span class="brand-mark"></span> x402Scan Services</div>
+      <div class="pill">${escapeHtml(paymentStatus)}</div>
+    </div>
     <section class="hero">
-      <p class="eyebrow">Luminary Labs private x402 bundle</p>
-      <h1>Five paid agent services, ready for x402scan.</h1>
-      <p class="lead">Run in mock mode now. Switch to x402 testnet or mainnet only after wallet, facilitator, deployment, and registration are approved.</p>
-      <div class="controls" aria-label="Hero controls">
-        <a class="button" href="/catalog">View Catalog</a>
-        <a class="button secondary" href="/openapi.json">OpenAPI JSON</a>
-        <a class="button secondary" href="/health">Health</a>
+      <div class="hero-grid">
+        <div>
+          <p class="eyebrow">Luminary Labs private x402 bundle</p>
+          <h1>Paid API packets for agent work.</h1>
+          <p class="lead">Five tiny paid endpoints for sourcing, research planning, repo audits, domain extraction, and image-batch review. Built for x402scan discovery and agent pay-per-call use.</p>
+          <div class="controls" aria-label="Hero controls">
+            <a class="button" href="/catalog">View Catalog</a>
+            <a class="button secondary" href="/openapi.json">OpenAPI JSON</a>
+            <a class="button secondary" href="#services">Service Menu</a>
+          </div>
+        </div>
+        <aside class="status-panel" aria-label="Deployment status">
+          <dl>
+            <div><dt>Base URL</dt><dd>${escapeHtml(publicBaseUrl)}</dd></div>
+            <div><dt>Payment Mode</dt><dd>${escapeHtml(paymentConfig.mode)}</dd></div>
+            <div><dt>Network</dt><dd>${escapeHtml(paymentConfig.network)}</dd></div>
+            <div><dt>Receive Wallet</dt><dd>${paymentConfig.payTo ? escapeHtml(paymentConfig.payTo) : "Set X402_PAY_TO_EVM"}</dd></div>
+          </dl>
+        </aside>
       </div>
-      <div class="grid">${cards}</div>
-      <p class="eyebrow">Payment mode: ${paymentConfig.mode}</p>
+    </section>
+
+    <section class="section split" aria-label="Launch checklist">
+      <div>
+        <p class="eyebrow">Render launch checklist</p>
+        <h2>Set it once, then test the 402 gate.</h2>
+        <p class="muted">This page is also the operator surface. If the public URL, wallet, or network is wrong, fix Render env vars and redeploy.</p>
+        <ul class="checklist">
+          <li>Runtime: Node</li>
+          <li>Build command: <code>npm ci && npm run build</code></li>
+          <li>Start command: <code>npm start</code></li>
+          <li>Testnet network: <code>eip155:84532</code></li>
+          <li>Public wallet only: <code>X402_PAY_TO_EVM=0x...</code></li>
+        </ul>
+      </div>
+      <div class="terminal">
+        <pre><code>${escapeHtml(sampleCurl)}</code></pre>
+      </div>
+    </section>
+
+    <section class="section" aria-label="x402 request flow">
+      <p class="eyebrow">How the paid call works</p>
+      <h2>Agent asks, server prices, wallet pays, packet returns.</h2>
+      <div class="flow">
+        <div>1. Agent discovers <code>/openapi.json</code>.</div>
+        <div>2. Agent calls a paid endpoint.</div>
+        <div>3. Server returns <code>402 Payment Required</code>.</div>
+        <div>4. Paid retry returns JSON plus Markdown.</div>
+      </div>
+    </section>
+
+    <section class="section" id="services" aria-label="Service catalog">
+      <p class="eyebrow">Five launch endpoints</p>
+      <h2>Small paid tools, each useful in one request.</h2>
+      <div class="service-grid">${cards}</div>
     </section>
   </main>
 </body>

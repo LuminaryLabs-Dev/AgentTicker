@@ -48,7 +48,22 @@ export function createPaymentMiddleware(
         ],
         resource: service.path,
         description: service.description,
-        mimeType: "application/json"
+        mimeType: "application/json",
+        unpaidResponseBody: () => ({
+          contentType: "application/json",
+          body: {
+            error: "payment_required",
+            service: service.id,
+            summary: service.summary,
+            schema: {
+              input: service.inputJsonSchema,
+              output: service.outputJsonSchema
+            }
+          }
+        }),
+        extensions: {
+          bazaar: createBazaarExtension(service)
+        }
       }
     ])
   ) as RoutesConfig;
@@ -61,6 +76,74 @@ export function createPaymentMiddleware(
   });
 
   return paymentMiddleware(routeConfig, server) as RequestHandler;
+}
+
+function createBazaarExtension(service: AnyServiceDefinition): Record<string, unknown> {
+  return {
+    description: service.description,
+    info: {
+      input: {
+        type: "http",
+        method: "POST",
+        bodyType: "json",
+        body: service.sampleInput,
+        inputSchema: service.inputJsonSchema
+      },
+      output: {
+        type: "json",
+        example: {
+          service: service.id,
+          runId: `${service.id}-example`,
+          createdAt: "2026-07-03T00:00:00.000Z",
+          result: {},
+          markdown: `# ${service.title}`,
+          nextActions: ["Inspect the returned packet."],
+          proof: {
+            sourceProduct: service.sourceProduct,
+            sourceRepo: service.sourceRepo,
+            distilledFrom: "small deterministic service contract",
+            inputHash: "sha256:example",
+            artifactPath: `data/runs/${service.id}/example/packet.json`,
+            version: "0.1.0"
+          },
+          payment: {
+            mode: "testnet",
+            status: "paid",
+            priceUsd: service.defaultPriceUsd,
+            network: "eip155:84532"
+          }
+        },
+        schema: service.outputJsonSchema
+      }
+    },
+    schema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: {
+        input: {
+          type: "object",
+          properties: {
+            type: { const: "http" },
+            method: { enum: ["POST"] },
+            bodyType: { enum: ["json"] },
+            body: service.inputJsonSchema,
+            inputSchema: { type: "object" }
+          },
+          required: ["type", "method", "bodyType", "body"]
+        },
+        output: {
+          type: "object",
+          properties: {
+            type: { enum: ["json"] },
+            example: { type: "object" },
+            schema: { type: "object" }
+          },
+          required: ["type"]
+        }
+      },
+      required: ["input"]
+    }
+  };
 }
 
 function mockPaymentMiddleware(
