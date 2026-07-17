@@ -1,6 +1,6 @@
 # x402Scan-Services
 
-Private Luminary Labs service repo for six small x402-ready agent tools.
+Luminary Labs service repo for six small x402-ready agent tools.
 
 The app is one Express API with deterministic packet builders distilled from
 five existing Luminary products plus AgentTicker live market data. It defaults to `mock` payment mode so it runs

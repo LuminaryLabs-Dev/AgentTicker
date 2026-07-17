@@ -246,3 +246,15 @@ agent-facing tools through x402-compatible paid endpoints.
   `LuminaryLabs-Dev/AgentTicker` on its `main` default branch.
 - The original `origin/main` upstream remains unchanged; the new repository is available through
   the separate local `agentticker` remote.
+
+## Repository Visibility Change (2026-07-17)
+
+### Intent
+
+- Make `LuminaryLabs-Dev/AgentTicker` publicly accessible.
+
+### Result
+
+- GitHub visibility was changed from private to public and verified through GitHub's repository API.
+- The public repository URL remains `https://github.com/LuminaryLabs-Dev/AgentTicker`.
+- The README no longer describes the repository as private.
