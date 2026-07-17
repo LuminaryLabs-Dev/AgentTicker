@@ -1,16 +1,36 @@
 import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import { fileURLToPath } from "node:url";
+import { getAgentTickerEngine } from "./agentTicker.js";
 import { createCatalog, getPaymentConfig } from "./catalog.js";
 import { createOpenApiDocument } from "./openapi.js";
 import { services } from "./services/index.js";
-import { persistPacket } from "./storage.js";
-import type { AnyServiceDefinition, PaymentConfig, ServicePacket } from "./types.js";
+import { packetArtifactPath, persistPacket } from "./storage.js";
+import {
+  ServiceHttpError,
+  type AnyServiceDefinition,
+  type PaymentConfig,
+  type ServicePacket,
+  type ServiceRuntime
+} from "./types.js";
 import { createRunId, hashInput } from "./utils.js";
 import { createPaymentMiddleware, createPaymentSummary } from "./x402.js";
 
-export async function createApp(env: NodeJS.ProcessEnv = process.env) {
+export interface AppOverrides {
+  fetch?: typeof globalThis.fetch;
+  now?: () => Date;
+}
+
+export async function createApp(
+  env: NodeJS.ProcessEnv = process.env,
+  overrides: AppOverrides = {}
+) {
   const app = express();
   const paymentConfig = getPaymentConfig(env);
+  const runtime: ServiceRuntime = {
+    env,
+    fetch: overrides.fetch ?? globalThis.fetch,
+    now: overrides.now ?? (() => new Date())
+  };
 
   app.disable("x-powered-by");
   app.use(express.json({ limit: "256kb" }));
@@ -22,6 +42,10 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
       serviceCount: services.length,
       paymentMode: paymentConfig.mode
     });
+  });
+  app.get("/health/agent-ticker", (_req, res) => {
+    const health = getAgentTickerEngine(runtime).health();
+    res.status(health.ok ? 200 : 503).json(health);
   });
   app.get("/catalog", (_req, res) => {
     res.json({
@@ -42,7 +66,7 @@ export async function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.use(createPaymentMiddleware(services, paymentConfig, env));
 
   for (const service of services) {
-    app.post(service.path, serviceHandler(service, paymentConfig, env));
+    app.post(service.path, serviceHandler(service, paymentConfig, env, runtime));
   }
 
   app.use(notFoundHandler);
@@ -232,7 +256,7 @@ function landingPageHandler(
         <div>
           <p class="eyebrow">Luminary Labs private x402 bundle</p>
           <h1>Paid API packets for agent work.</h1>
-          <p class="lead">Five tiny paid endpoints for sourcing, research planning, repo audits, domain extraction, and image-batch review. Built for x402scan discovery and agent pay-per-call use.</p>
+          <p class="lead">Six paid endpoints for sourcing, research planning, repo audits, domain extraction, image-batch review, and live batch crypto prices. Built for x402scan discovery and agent pay-per-call use.</p>
           <div class="controls" aria-label="Hero controls">
             <a class="button" href="/catalog">View Catalog</a>
             <a class="button secondary" href="/openapi.json">OpenAPI JSON</a>
@@ -275,12 +299,12 @@ function landingPageHandler(
         <div>1. Agent discovers <code>/openapi.json</code>.</div>
         <div>2. Agent calls a paid endpoint.</div>
         <div>3. Server returns <code>402 Payment Required</code>.</div>
-        <div>4. Paid retry returns JSON plus Markdown.</div>
+        <div>4. Paid retry returns the service JSON response.</div>
       </div>
     </section>
 
     <section class="section" id="services" aria-label="Service catalog">
-      <p class="eyebrow">Five launch endpoints</p>
+      <p class="eyebrow">${catalog.length} launch endpoints</p>
       <h2>Small paid tools, each useful in one request.</h2>
       <div class="service-grid">${cards}</div>
     </section>
@@ -293,7 +317,8 @@ function landingPageHandler(
 function serviceHandler(
   service: AnyServiceDefinition,
   paymentConfig: PaymentConfig,
-  env: NodeJS.ProcessEnv
+  env: NodeJS.ProcessEnv,
+  runtime: ServiceRuntime
 ): RequestHandler {
   return async (req, res, next) => {
     try {
@@ -310,35 +335,42 @@ function serviceHandler(
         return;
       }
 
-      const createdAt = new Date().toISOString();
-      const runId = createRunId(service.id, new Date(createdAt));
+      const now = runtime.now();
+      const createdAt = now.toISOString();
+      const runId = createRunId(service.id, now);
       const built = await service.build({
         input: parsed.data,
         runId,
-        createdAt
+        createdAt,
+        runtime
       });
+
+      if (service.responseMode === "direct") {
+        res.json(built.result);
+        return;
+      }
 
       const packet: ServicePacket<unknown> = {
         service: service.id,
         runId,
         createdAt,
         result: built.result,
-        markdown: built.markdown,
-        nextActions: built.nextActions,
+        markdown: built.markdown ?? "",
+        nextActions: built.nextActions ?? [],
         proof: {
           sourceProduct: service.sourceProduct,
           sourceRepo: service.sourceRepo,
           distilledFrom: "small deterministic service contract",
           inputHash: hashInput(parsed.data),
-          artifactPath: "",
+          artifactPath: packetArtifactPath(service.id, runId),
           version: "0.1.0"
         },
         payment: createPaymentSummary(service, paymentConfig, env)
       };
 
-      const artifactPath = await persistPacket(service.id, packet);
-      packet.proof.artifactPath = artifactPath;
-      await persistPacket(service.id, packet);
+      if (service.persistResult !== false) {
+        await persistPacket(service.id, packet);
+      }
 
       res.json(packet);
     } catch (error) {
@@ -355,6 +387,15 @@ const notFoundHandler: RequestHandler = (req, res) => {
 };
 
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  if (error instanceof ServiceHttpError) {
+    res.status(error.status).json({
+      error: error.code,
+      message: error.message,
+      details: error.details
+    });
+    return;
+  }
+
   res.status(500).json({
     error: "internal_error",
     message: error instanceof Error ? error.message : "Unexpected error"

@@ -12,7 +12,7 @@ export function createOpenApiDocument(env: NodeJS.ProcessEnv = process.env): Rec
       title: "x402Scan Services",
       version: "0.1.0",
       description:
-        "Five small Luminary Labs x402-paid agent services for sourcing, research, repo audit, domain extraction, and image review.",
+        "Six Luminary Labs x402-paid agent services for sourcing, research, repo audit, domain extraction, image review, and compact live crypto prices.",
       contact: {
         name: "Luminary Labs",
         url: "https://github.com/LuminaryLabs-Dev/x402Scan-Services"
@@ -57,6 +57,17 @@ export function createOpenApiDocument(env: NodeJS.ProcessEnv = process.env): Rec
                 }
               }
             }
+          }
+        }
+      },
+      "/health/agent-ticker": {
+        get: {
+          operationId: "getAgentTickerHealth",
+          summary: "Inspect AgentTicker provider and cache health",
+          security: [],
+          responses: {
+            "200": { description: "AgentTicker has at least two configured providers" },
+            "503": { description: "AgentTicker provider configuration is incomplete" }
           }
         }
       },
@@ -108,6 +119,7 @@ function paidPath(
   env: NodeJS.ProcessEnv
 ): Record<string, unknown> {
   const priceUsd = getServicePriceUsd(service, env);
+  const directResponse = service.responseMode === "direct";
 
   return {
     post: {
@@ -131,11 +143,15 @@ function paidPath(
       },
       responses: {
         "200": {
-          description: "Service packet",
+          description: directResponse ? "Direct service response" : "Service packet",
           content: {
             "application/json": {
-              schema: servicePacketSchema(service.outputJsonSchema),
-              example: {
+              schema: directResponse
+                ? service.outputJsonSchema
+                : servicePacketSchema(service.outputJsonSchema),
+              example: directResponse
+                ? service.outputExample
+                : {
                 service: service.id,
                 runId: `${service.id}-example`,
                 createdAt: "2026-07-02T00:00:00.000Z",
@@ -156,7 +172,7 @@ function paidPath(
                   priceUsd,
                   network
                 }
-              }
+                  }
             }
           }
         },

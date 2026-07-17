@@ -21,6 +21,7 @@ Discovery URL:
 - `POST /api/v1/repo-audit`: approval-gated repo audit packet.
 - `POST /api/v1/domain-extract`: domain and kit extraction packet.
 - `POST /api/v1/review-image-batch`: product image review packet.
+- `POST /api/v1/prices`: compact multi-source batch crypto prices.
 
 ## Registration Gate
 

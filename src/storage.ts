@@ -4,6 +4,10 @@ import type { ServicePacket } from "./types.js";
 
 const RUNS_ROOT = path.resolve(process.cwd(), "data", "runs");
 
+export function packetArtifactPath(serviceId: string, runId: string): string {
+  return path.relative(process.cwd(), path.join(RUNS_ROOT, serviceId, runId, "packet.json"));
+}
+
 export async function persistPacket<TResult>(
   serviceId: string,
   packet: ServicePacket<TResult>

@@ -1,4 +1,5 @@
 import type { AnyServiceDefinition } from "../types.js";
+import { agentTickerService } from "./agentTicker.js";
 import { domainExtractService } from "./domainExtract.js";
 import { repoAuditService } from "./repoAudit.js";
 import { researchDirectiveService } from "./researchDirective.js";
@@ -10,7 +11,8 @@ export const services: AnyServiceDefinition[] = [
   researchDirectiveService,
   repoAuditService,
   domainExtractService,
-  reviewImageBatchService
+  reviewImageBatchService,
+  agentTickerService
 ] as const;
 
 export function findService(path: string): AnyServiceDefinition | undefined {

@@ -54,10 +54,15 @@ function normalizePrice(value: string | undefined, fallback: string): string {
     return fallback;
   }
 
-  const numeric = Number(value.replace(/^\$/, ""));
+  const stripped = value.replace(/^\$/, "").trim();
+  if (!/^\d+(?:\.\d{1,6})?$/.test(stripped)) {
+    return fallback;
+  }
+
+  const numeric = Number(stripped);
   if (!Number.isFinite(numeric) || numeric <= 0) {
     return fallback;
   }
 
-  return numeric.toFixed(2);
+  return numeric.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
 }

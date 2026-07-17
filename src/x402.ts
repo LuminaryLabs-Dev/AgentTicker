@@ -79,6 +79,43 @@ export function createPaymentMiddleware(
 }
 
 function createBazaarExtension(service: AnyServiceDefinition): Record<string, unknown> {
+  const packetExample = {
+    service: service.id,
+    runId: `${service.id}-example`,
+    createdAt: "2026-07-03T00:00:00.000Z",
+    result: {},
+    markdown: `# ${service.title}`,
+    nextActions: ["Inspect the returned packet."],
+    proof: {
+      sourceProduct: service.sourceProduct,
+      sourceRepo: service.sourceRepo,
+      distilledFrom: "small deterministic service contract",
+      inputHash: "sha256:example",
+      artifactPath: `data/runs/${service.id}/example/packet.json`,
+      version: "0.1.0"
+    },
+    payment: {
+      mode: "testnet",
+      status: "paid",
+      priceUsd: service.defaultPriceUsd,
+      network: "eip155:84532"
+    }
+  };
+  const packetSchema = {
+    type: "object",
+    required: ["service", "runId", "createdAt", "result", "markdown", "nextActions", "proof", "payment"],
+    properties: {
+      service: { type: "string" },
+      runId: { type: "string" },
+      createdAt: { type: "string", format: "date-time" },
+      result: service.outputJsonSchema,
+      markdown: { type: "string" },
+      nextActions: { type: "array", items: { type: "string" } },
+      proof: { type: "object" },
+      payment: { type: "object" }
+    }
+  };
+  const directResponse = service.responseMode === "direct";
   return {
     description: service.description,
     info: {
@@ -91,29 +128,8 @@ function createBazaarExtension(service: AnyServiceDefinition): Record<string, un
       },
       output: {
         type: "json",
-        example: {
-          service: service.id,
-          runId: `${service.id}-example`,
-          createdAt: "2026-07-03T00:00:00.000Z",
-          result: {},
-          markdown: `# ${service.title}`,
-          nextActions: ["Inspect the returned packet."],
-          proof: {
-            sourceProduct: service.sourceProduct,
-            sourceRepo: service.sourceRepo,
-            distilledFrom: "small deterministic service contract",
-            inputHash: "sha256:example",
-            artifactPath: `data/runs/${service.id}/example/packet.json`,
-            version: "0.1.0"
-          },
-          payment: {
-            mode: "testnet",
-            status: "paid",
-            priceUsd: service.defaultPriceUsd,
-            network: "eip155:84532"
-          }
-        },
-        schema: service.outputJsonSchema
+        example: directResponse ? service.outputExample ?? {} : packetExample,
+        schema: directResponse ? service.outputJsonSchema : packetSchema
       }
     },
     schema: {

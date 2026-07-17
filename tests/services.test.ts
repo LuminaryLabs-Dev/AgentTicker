@@ -8,7 +8,8 @@ describe("service contracts", () => {
       "research-directive",
       "repo-audit",
       "domain-extract",
-      "review-image-batch"
+      "review-image-batch",
+      "agent-ticker"
     ]);
   });
 
@@ -24,11 +25,21 @@ describe("service contracts", () => {
       const built = await service.build({
         input: parsed.data,
         runId: `${service.id}-test`,
-        createdAt: "2026-07-02T00:00:00.000Z"
+        createdAt: "2026-07-02T00:00:00.000Z",
+        runtime: {
+          env: {
+            X402_PAYMENT_MODE: "mock",
+            AGENT_TICKER_PROVIDER_MODE: "fixture"
+          },
+          fetch: globalThis.fetch,
+          now: () => new Date("2026-07-02T00:00:00.000Z")
+        }
       });
 
-      expect(built.markdown.length, service.id).toBeGreaterThan(30);
-      expect(built.nextActions.length, service.id).toBeGreaterThan(0);
+      if (service.responseMode !== "direct") {
+        expect(built.markdown?.length, service.id).toBeGreaterThan(30);
+        expect(built.nextActions?.length, service.id).toBeGreaterThan(0);
+      }
       expect(built.result, service.id).toBeTruthy();
     }
   });

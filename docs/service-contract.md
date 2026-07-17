@@ -30,3 +30,10 @@ Every paid endpoint returns this shared packet shape:
 The `result` object is service-specific. The `markdown` field gives agents and
 humans a compact renderable summary without needing to infer structure from raw
 JSON.
+
+## Direct-response exception
+
+`POST /api/v1/prices` is optimized for high-frequency agent reads and returns its
+AgentTicker result directly. It omits Markdown, next actions, proof wrappers, and
+artifact persistence. Its OpenAPI and x402 Bazaar schemas describe the direct
+response rather than the shared packet envelope.

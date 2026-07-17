@@ -3,14 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Five x402-paid Luminary service endpoints for agent workflows.",
+  "description": "Six x402-paid Luminary service endpoints for agent workflows and live prices.",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsx src/server.ts",
     "start": "node dist/src/server.js",
     "test": "vitest run",
     "smoke": "tsx scripts/smoke.ts",
-    "smoke:x402": "PORT=4022 X402_PAYMENT_MODE=testnet X402_PAY_TO_EVM=0x000000000000000000000000000000000000dEaD X402_FACILITATOR_URL=https://x402.org/facilitator tsx scripts/smoke.ts --expect-payment-required",
+    "smoke:x402": "tsx scripts/smokeX402.ts",
+    "validate:agent-ticker": "tsx scripts/validateAgentTicker.ts fixture",
+    "validate:agent-ticker:live": "tsx scripts/validateAgentTicker.ts live",
+    "validate:agent-ticker:x402": "tsx scripts/validateAgentTicker.ts x402",
     "openapi:print": "tsx -e \"import { createOpenApiDocument } from './src/openapi.ts'; console.log(JSON.stringify(createOpenApiDocument(), null, 2));\""
   },
   "dependencies": {

@@ -43,6 +43,19 @@ export interface ServiceContext<TInput> {
   input: TInput;
   runId: string;
   createdAt: string;
+  runtime: ServiceRuntime;
+}
+
+export interface ServiceRuntime {
+  env: NodeJS.ProcessEnv;
+  fetch: typeof globalThis.fetch;
+  now: () => Date;
+}
+
+export interface ServiceBuildResult<TResult> {
+  result: TResult;
+  markdown?: string;
+  nextActions?: string[];
 }
 
 export interface ServiceDefinition<TInput = any, TResult = any> {
@@ -56,15 +69,14 @@ export interface ServiceDefinition<TInput = any, TResult = any> {
   sourceRepo: string;
   priceEnvVar: string;
   defaultPriceUsd: string;
-  inputSchema: z.ZodType<TInput>;
+  inputSchema: z.ZodType<TInput, z.ZodTypeDef, any>;
   inputJsonSchema: JsonSchema;
   outputJsonSchema: JsonSchema;
+  outputExample?: unknown;
   sampleInput: TInput;
-  build: (context: ServiceContext<TInput>) => Promise<{
-    result: TResult;
-    markdown: string;
-    nextActions: string[];
-  }>;
+  responseMode?: "packet" | "direct";
+  persistResult?: boolean;
+  build: (context: ServiceContext<TInput>) => Promise<ServiceBuildResult<TResult>>;
 }
 
 export type AnyServiceDefinition = ServiceDefinition<any, any>;
@@ -80,4 +92,16 @@ export interface PublicServiceCatalogItem {
   path: string;
   priceUsd: string;
   inputExample: unknown;
+}
+
+export class ServiceHttpError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly details?: unknown
+  ) {
+    super(message);
+    this.name = "ServiceHttpError";
+  }
 }
